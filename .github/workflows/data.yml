@@ -1,0 +1,53 @@
+name: Prepare portable runtime and application files
+on:
+  workflow_dispatch:
+  push:
+    branches: [portable-vm]
+    paths: ['release/data.ps1','release/desktop.ps1','release/packs.json','.github/workflows/data.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  prepare:
+    runs-on: windows-2025
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Resolve pinned run IDs
+        id: pins
+        run: |
+          (Get-Content release/packs.json -Raw | ConvertFrom-Json -AsHashtable).GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" >> $env:GITHUB_OUTPUT }
+      - uses: actions/download-artifact@v8
+        with:
+          name: native
+          path: components
+          run-id: ${{ steps.pins.outputs.native }}
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: python
+          path: components
+          run-id: ${{ steps.pins.outputs.python }}
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: agents
+          path: components
+          run-id: ${{ steps.pins.outputs.agents }}
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: extras
+          path: components
+          run-id: ${{ steps.pins.outputs.extras }}
+          github-token: ${{ github.token }}
+      - name: Build the portable data archive
+        run: ./release/data.ps1
+      - uses: actions/upload-artifact@v7
+        with:
+          name: portable-data
+          path: dist/
+          compression-level: 0
+          retention-days: 7
