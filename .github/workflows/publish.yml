@@ -1,4 +1,4 @@
-name: Publish tested portable ZIP
+name: Publish tested Windows kit
 on:
   push:
     tags: ['v*']
@@ -15,7 +15,7 @@ jobs:
         with:
           persist-credentials: false
       - id: check
-        name: Find the successful ZIP test for the exact tagged commit
+        name: Find the successful portable test for the exact tagged commit
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -51,16 +51,30 @@ jobs:
           sed -i 's/\r$//' SHA256SUMS
           sha256sum -c SHA256SUMS
           python3 - <<'PY'
-          import json, hashlib, zipfile
+          import json, pathlib, subprocess
+          p=pathlib.Path
           data=json.load(open('VM-TESTS.json'))
-          assert len({r['id'] for r in data})==34 and all(r['check']!='FAILED' for r in data)
-          with zipfile.ZipFile('AllAITools-Windows-x64.zip') as f:
-              assert f.read('AllAITools.exe') == open('AllAITools.exe','rb').read()
-              assert len(json.loads(f.read('TOOLS.json')))==27
-              assert not any(s.lower().startswith(('cases/','synthetic input/','settings.json')) for s in f.namelist())
+          checks={r['id']:r['check'] for r in data}
+          assert len(checks)==34 and 'FAILED' not in checks.values()
+          assert 'MCP' in checks['rea'] and 'publisher' in checks['ftk']
+          files=sorted(p('.').glob('AllAITools-*-x64.*'))
+          assert [f.name for f in files] in [['AllAITools-Windows-x64.7z'],['AllAITools-Autopsy-x64.zip','AllAITools-Windows-x64.zip']]
+          paths=[]
+          for f in files:
+              assert f.stat().st_size < 2**31
+              listing=subprocess.check_output(['7z','l','-slt',str(f)]).decode('utf-8',errors='replace')
+              paths.extend(s[7:].replace('\\','/').lower() for s in listing.splitlines() if s.startswith('Path = '))
+          assert not any(s.startswith(('cases/','synthetic input/','settings.json','mcp/','tools/ftk/','tools/kape/','tools/xways/')) for s in paths)
+          assert not any('npcap' in s or 'usbpcap' in s for s in paths if s.startswith('tools/wireshark/'))
+          def read(name): return subprocess.check_output(['7z','x','-so',str(files[-1]),name])
+          assert read('AllAITools.exe')==p('AllAITools.exe').read_bytes()
+          index=json.loads(read('TOOLS.json'))
+          assert len(index)==29
+          for item in index:
+              assert item['path'].replace('\\','/').lower() in paths
           PY
           cp ../release/notes.md ./notes.md
           echo >> notes.md
-          echo "[Windows ZIP validation](https://github.com/$GITHUB_REPOSITORY/actions/runs/$VERIFIED_RUN)" >> notes.md
-          gh release create "$GITHUB_REF_NAME" --verify-tag --draft --title "AllAITools $GITHUB_REF_NAME · Windows x64" --notes-file notes.md AllAITools-Windows-x64.zip AllAITools.exe VM-TESTS.json SHA256SUMS
+          echo "[Windows VM checks](https://github.com/$GITHUB_REPOSITORY/actions/runs/$VERIFIED_RUN)" >> notes.md
+          gh release create "$GITHUB_REF_NAME" --verify-tag --draft --title "AllAITools $GITHUB_REF_NAME · Windows x64" --notes-file notes.md AllAITools-*-x64.* AllAITools.exe VM-TESTS.json SHA256SUMS
           gh release edit "$GITHUB_REF_NAME" --draft=false --latest

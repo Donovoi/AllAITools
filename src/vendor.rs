@@ -96,7 +96,10 @@ fn powershell() -> PathBuf {
         .join(r"System32\WindowsPowerShell\v1.0\powershell.exe")
 }
 fn setup_command(setup: &Path, script: &str) -> std::process::Command {
-    let mut c = hidden(powershell());
+    let host = powershell();
+    let mut c = hidden(&host);
+    // Never load PowerShell 7 or user profile modules into Windows PowerShell.
+    c.env("PSModulePath", host.parent().unwrap().join("Modules"));
     c.current_dir(setup.parent().unwrap())
         .env("AAT_SETUP", setup)
         .args([
@@ -117,6 +120,7 @@ pub fn get_ftk(root: &Path) -> R<PathBuf> {
         fs::remove_file(zip)?;
         let verified=setup_command(&setup,r#"
             $ErrorActionPreference='Stop'
+            Import-Module "$PSHOME\Modules\Microsoft.PowerShell.Security\Microsoft.PowerShell.Security.psd1"
             $sig=Get-AuthenticodeSignature -LiteralPath $env:AAT_SETUP
             if($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'ACCESSDATA GROUP|Exterro'){exit 1}
         "#).status()?;
@@ -141,6 +145,7 @@ pub fn install_ftk(root: &Path, t: &Tool) -> R<String> {
     // Recheck its signature immediately before opening the visible user interface.
     let status=setup_command(&setup,r#"
         $ErrorActionPreference='Stop'
+        Import-Module "$PSHOME\Modules\Microsoft.PowerShell.Security\Microsoft.PowerShell.Security.psd1"
         $sig=Get-AuthenticodeSignature -LiteralPath $env:AAT_SETUP
         if($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'ACCESSDATA GROUP|Exterro'){exit 1}
         $proc=Start-Process -FilePath $env:AAT_SETUP -WorkingDirectory (Split-Path -LiteralPath $env:AAT_SETUP) -Wait -PassThru
