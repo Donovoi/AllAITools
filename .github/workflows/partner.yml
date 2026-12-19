@@ -1,0 +1,24 @@
+name: Separate Windows applications
+on:
+  push:
+    branches: [portable-vm]
+    paths: ['release/partner.ps1','.github/workflows/partner.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  launch:
+    name: Test ${{ matrix.tool }}
+    runs-on: windows-2025
+    timeout-minutes: 16
+    strategy:
+      fail-fast: false
+      matrix:
+        tool: [ftk, autopsy, wireshark]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Test real vendor program in disposable VM
+        run: ./release/partner.ps1 -Tool ${{ matrix.tool }}
+        shell: pwsh
