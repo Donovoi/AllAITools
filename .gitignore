@@ -1,0 +1,10 @@
+/target/
+/Cases/
+/Tools/
+/settings.json
+*.previous
+*.tmp
+*.exe
+*.log
+*.sqlite
+.env

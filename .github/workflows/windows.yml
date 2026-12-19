@@ -1,0 +1,56 @@
+name: Windows
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: rustup show
+      - run: cargo fmt --check
+      - run: cargo test --locked --release
+      - run: cargo build --locked --release
+      - name: Package the standalone launcher
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path dist
+          Copy-Item target/release/allaitools.exe dist/AllAITools.exe
+          $hash = (Get-FileHash dist/AllAITools.exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  AllAITools.exe" | Set-Content dist/SHA256SUMS
+          Copy-Item README.md dist/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AllAITools-Windows-x64
+          path: dist
+  release:
+    runs-on: windows-latest
+    needs: verify
+    if: startsWith(github.ref, 'refs/tags/v')
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: AllAITools-Windows-x64
+          path: dist
+      - name: Publish versioned Windows assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          $version = (cargo metadata --format-version 1 --no-deps | ConvertFrom-Json).packages[0].version
+          if ("v$version" -ne $env:GITHUB_REF_NAME) { throw 'Tag must match Cargo.toml' }
+          gh release create $env:GITHUB_REF_NAME --verify-tag --generate-notes dist/AllAITools.exe dist/SHA256SUMS
