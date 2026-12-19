@@ -32,6 +32,9 @@ impl Install {
             &fs::read(root.join("Tools").join(t.id).join("active.json")).ok()?,
         )
         .ok()?;
+        if !item.path(root).is_file() {
+            return None;
+        }
         Some(item)
     }
     pub fn save(&self, root: &Path, t: &Tool) -> R<()> {
@@ -87,7 +90,11 @@ const GB: u64 = 1024 * 1024 * 1024;
 impl Client {
     pub fn new() -> R<Self> {
         let http = ureq::AgentBuilder::new()
-            .user_agent("AllAITools/0.1 Windows")
+            .user_agent(concat!(
+                "AllAITools/",
+                env!("CARGO_PKG_VERSION"),
+                " Windows"
+            ))
             .tls_connector(Arc::new(native_tls::TlsConnector::new()?))
             .https_only(true)
             .timeout_connect(Duration::from_secs(15))
@@ -142,6 +149,12 @@ impl Client {
         );
         let releases: Vec<Release> =
             serde_json::from_reader(self.get(&url)?.take(12 * 1024 * 1024))?;
+        if t.id == "doubleagent"
+            && releases.is_empty()
+            && Install::get(root, t).is_some_and(|v| v.managed)
+        {
+            return Ok("Bundled build available. Upstream has no binary release yet.".into());
+        }
         let r = releases
             .iter()
             .find(|r| {
@@ -246,6 +259,7 @@ impl Client {
                             "--no-config",
                             "tool",
                             "install",
+                            "--no-build",
                             "--managed-python",
                             "--python",
                             "3.12",

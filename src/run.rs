@@ -332,15 +332,35 @@ impl Job {
             let mut c = Command::new(&exe);
             c.creation_flags(0x10 | 0x4000);
             c
-        } else if self.tool.exe.ends_with(".py") {
-            let mut c = hidden("python.exe");
-            c.arg("-B").arg(&exe);
+        } else if exe
+            .extension()
+            .is_some_and(|s| s.eq_ignore_ascii_case("py"))
+        {
+            let mut c = if inst.exe.is_relative() {
+                let runtime = self.root.join("Tools/python");
+                let python = runtime.join("python.exe");
+                if hash(&python)? != fs::read_to_string(runtime.join("verified.sha256"))?.trim() {
+                    return Err("Portable Python verification failed".into());
+                }
+                let mut cmd = hidden(python);
+                cmd.arg("-I");
+                cmd
+            } else {
+                hidden("python.exe")
+            };
+            c.args(["-B", "-X", "utf8"]);
+            if self.tool.id == "heap" {
+                // The upstream main() ignores its second argument and writes beside
+                // the script. Call the documented API with the case path explicitly.
+                c.args(["-c", "import runpy,sys; f=runpy.run_path(sys.argv[1])['run_analysis']; result=f(sys.argv[2],sys.argv[3]); print(result); sys.exit(1 if result.get('error') else 0)"]);
+            }
+            c.arg(&exe);
             c
         } else if self.tool.id == "rea" {
             let mut c = if inst.managed {
                 let runtime = self.root.join("Tools/rea/runtime");
                 let node = runtime.join("node-v24.24.0-win-x64/node.exe");
-                if hash(&node)? != fs::read_to_string(runtime.join("verified.sha256"))? {
+                if hash(&node)? != fs::read_to_string(runtime.join("verified.sha256"))?.trim() {
                     return Err("Node verification failed".into());
                 }
                 hidden(node)
@@ -349,6 +369,12 @@ impl Job {
             };
             c.arg(&exe);
             c
+        } else if matches!(
+            self.tool.id,
+            "sqlite" | "timeline" | "autopsy" | "wireshark" | "ftk" | "xways" | "kape"
+        ) {
+            // A console suppression flag must not suppress the application's GUI.
+            Command::new(&exe)
         } else {
             hidden(&exe)
         };

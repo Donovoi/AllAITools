@@ -1,0 +1,118 @@
+name: Validate portable Windows ZIP
+on:
+  workflow_dispatch:
+  push:
+    branches: [portable-vm]
+    paths: ['src/**','release/packs.json','release/fixtures.ps1','release/validate.ps1','.github/workflows/candidate.yml','README.md','release/README.txt','release/assemble.ps1']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cargo/registry
+            target/release
+          key: windows-msvc-portable-v2-${{ hashFiles('Cargo.lock') }}
+      - name: Compile and test Rust binaries
+        shell: pwsh
+        run: |
+          cargo fmt --check
+          if ($LASTEXITCODE) {throw 'Formatting'}
+          cargo test --release --locked
+          if ($LASTEXITCODE) {throw 'Tests'}
+          cargo build --release --locked
+          if ($LASTEXITCODE) {throw 'Build'}
+          $binary = cargo test --release --locked --no-run --message-format=json | ForEach-Object {$_|ConvertFrom-Json} | Where-Object { $_.executable -and $_.profile.test -and $_.target.name -eq 'allaitools' }| Select-Object -First 1
+          New-Item -ItemType Directory -Path dist
+          Copy-Item -LiteralPath $binary.executable -Destination dist/validate.exe
+          Copy-Item target/release/allaitools.exe dist/AllAITools.exe
+      - uses: actions/upload-artifact@v7
+        with:
+          name: binaries
+          path: dist/
+          retention-days: 5
+  packs:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Resolve pinned run IDs
+        id: pins
+        run: |
+          (Get-Content release/packs.json -Raw | ConvertFrom-Json -AsHashtable).GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" >> $env:GITHUB_OUTPUT }
+      - uses: actions/download-artifact@v8
+        with:
+          name: native
+          path: components
+          run-id: ${{ steps.pins.outputs.native }}
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: python
+          path: components
+          run-id: ${{ steps.pins.outputs.python }}
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: agents
+          path: components
+          run-id: ${{ steps.pins.outputs.agents }}
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: extras
+          path: components
+          run-id: ${{ steps.pins.outputs.extras }}
+          github-token: ${{ github.token }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: packs
+          path: components/
+          compression-level: 0
+          retention-days: 2
+  validate:
+    runs-on: windows-2025
+    needs: [build, packs]
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: binaries
+          path: bin
+      - uses: actions/download-artifact@v8
+        with:
+          name: packs
+          path: components
+      - name: Assemble the portable ZIP
+        run: ./release/assemble.ps1
+      - name: Test the relocated archive in a fresh VM
+        shell: pwsh
+        run: |
+          $dir='D:\VM Case'
+          7z x dist/AllAITools-Windows-x64.zip "-o$dir" -y -bso0
+          if ($LASTEXITCODE) { throw 'Extraction failed' }
+          ./release/validate.ps1 -Root $dir -Harness "$PWD\bin\validate.exe"
+          Copy-Item "$dir\vm.json" dist/VM-TESTS.json
+      - name: Seal verified downloads
+        run: |
+          Copy-Item bin/AllAITools.exe dist
+          Get-ChildItem dist -File | Sort-Object Name | ForEach-Object { (Get-FileHash $_.FullName).Hash.ToLowerInvariant() + '  ' + $_.Name } | Set-Content dist/SHA256SUMS -Encoding ascii
+      - uses: actions/upload-artifact@v7
+        with:
+          name: verified-portable
+          path: dist/
+          compression-level: 0
+          retention-days: 10

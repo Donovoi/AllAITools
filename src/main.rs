@@ -182,3 +182,5 @@ mod smoke {
         Ok(())
     }
 }
+#[cfg(test)]
+mod vm;
