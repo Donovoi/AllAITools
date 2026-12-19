@@ -1,0 +1,45 @@
+name: Windows tool packs
+on:
+  workflow_dispatch:
+  push:
+    branches: [portable-vm]
+    paths: ['release/prepare.ps1','release/python.txt','release/windows.json','release/rea/**','.github/workflows/components.yml']
+permissions:
+  contents: read
+jobs:
+  pack:
+    name: Build ${{ matrix.part }}
+    runs-on: windows-2025
+    timeout-minutes: 24
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [agents, native, python]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - if: matrix.part == 'agents'
+        uses: actions/setup-go@v6
+        with:
+          go-version: '1.27.5'
+          cache: false
+      - if: matrix.part == 'python'
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Assemble and check pinned components
+        shell: pwsh
+        run: |
+          $dest = 'D:\kit'
+          ./release/prepare.ps1 -Group ${{ matrix.part }} -Root $dest
+          Push-Location $dest
+          7z a -tzip -mx=1 "$env:GITHUB_WORKSPACE\${{ matrix.part }}.zip" Tools
+          if ($LASTEXITCODE) {throw 'Could not create component archive'}
+          Pop-Location
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.part }}
+          path: ${{ matrix.part }}.zip
+          compression-level: 0
+          retention-days: 7

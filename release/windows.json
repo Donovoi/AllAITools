@@ -1,0 +1,162 @@
+[
+  {
+    "id": "agentdfir",
+    "repo": "efij/AgentDFIR",
+    "version": "v5.8.0",
+    "release": 473549523,
+    "url": "https://github.com/efij/AgentDFIR/releases/download/v5.8.0/agentdfir-v5.8.0-windows-amd64.exe",
+    "sha256": "63330d301de49a008da4724a18d2f5fa60b05f9cb19d09e3c183c63564cc8241",
+    "exe": "agentdfir.exe",
+    "license": "LICENSE"
+  },
+  {
+    "id": "trace",
+    "repo": "ionsec/trace",
+    "version": "v1.1.0",
+    "release": 423941820,
+    "url": "https://github.com/ionsec/trace/releases/download/v1.1.0/trace-windows-amd64.exe",
+    "sha256": "f152e802559374f08155c789717c52aa61a7f80af28711aa7ecd9c643a99f5d7",
+    "exe": "trace.exe",
+    "license": "LICENSE"
+  },
+  {
+    "id": "rclone",
+    "repo": "Donovoi/triage-with-rclone",
+    "version": "nightly-45214904434-1",
+    "release": 455723536,
+    "url": "https://github.com/Donovoi/triage-with-rclone/releases/download/nightly-45214904434-1/rclone-triage-windows-x64.zip",
+    "sha256": "9437addd7aba707a24df80eeb6bca5aaa207222d9c782e776debcf8c3eccadd6",
+    "exe": "rclone-triage.exe",
+    "license": "LICENSE"
+  },
+  {
+    "id": "velo",
+    "repo": "Velocidex/velociraptor",
+    "version": "v0.77.5",
+    "release": 485095687,
+    "url": "https://github.com/Velocidex/velociraptor/releases/download/v0.77.5/velociraptor-v0.77.5-windows-amd64.exe.gz",
+    "sha256": "5e3206ba3d1e2dd51aec74ba3e879e8bc9a2c4af91f1c085edd53b314541ea11",
+    "exe": "velociraptor.exe",
+    "license": "LICENSE"
+  },
+  {
+    "id": "hindsight",
+    "repo": "RyanDFIR/hindsight",
+    "version": "v2026.11",
+    "release": 447205186,
+    "url": "https://github.com/RyanDFIR/hindsight/releases/download/v2026.11/hindsight.exe",
+    "sha256": "2e407bda175ebe6d1daec740a9b24507dcfb4d6a40f47caf6b729b2824ad1135",
+    "exe": "hindsight.exe",
+    "license": "LICENSE.md"
+  },
+  {
+    "id": "aleapp",
+    "repo": "abrignoni/ALEAPP",
+    "version": "v2026.5.1",
+    "release": 488721595,
+    "url": "https://github.com/abrignoni/ALEAPP/releases/download/v2026.5.1/ALEAPP-2026.5.1-windows-x64-portable.zip",
+    "sha256": "20e3013ea21d51aea3cf45800734d2fca3712299c0c5e98b5b853fbc768e4fdb",
+    "exe": "aleapp.exe",
+    "license": "LICENSE"
+  },
+  {
+    "id": "ileapp",
+    "repo": "abrignoni/iLEAPP",
+    "version": "v2026.5.1",
+    "release": 488715088,
+    "url": "https://github.com/abrignoni/iLEAPP/releases/download/v2026.5.1/iLEAPP-2026.5.1-windows-x64-portable.zip",
+    "sha256": "e2209490a827c80783b9b0c8be2fe4c1ce2c6dac01d28ab6b3cbd87422a87915",
+    "exe": "ileapp.exe",
+    "license": "LICENSE"
+  },
+  {
+    "id": "tsk",
+    "repo": "sleuthkit/sleuthkit",
+    "version": "sleuthkit-4.15.0",
+    "release": 309412620,
+    "url": "https://github.com/sleuthkit/sleuthkit/releases/download/sleuthkit-4.15.0/sleuthkit-4.15.0-win32.zip",
+    "sha256": "c2ebab8105b893d97bd8ce35b88e01985e2a106efc97f03adf95840a631b20ce",
+    "exe": "mmls.exe",
+    "license": "licenses"
+  },
+  {
+    "id": "vol",
+    "repo": "volatilityfoundation/volatility3",
+    "version": "v2.28.2",
+    "release": 390997244,
+    "url": "https://github.com/volatilityfoundation/volatility3/releases/download/v2.28.2/volatility3-win-exes-2.28.2.zip",
+    "sha256": "7ccd2394589bf15d88fb20b242157b93771bce26c0b3aafbba8f2c168a337fa5",
+    "exe": "vol.exe",
+    "license": "LICENSE.txt"
+  },
+  {
+    "id": "sqlite",
+    "repo": "sqlitebrowser/sqlitebrowser",
+    "version": "v3.13.1",
+    "release": 179784151,
+    "url": "https://github.com/sqlitebrowser/sqlitebrowser/releases/download/v3.13.1/DB.Browser.for.SQLite-v3.13.1-win64.zip",
+    "sha256": "22375e275ec42d96de1d3b8e9ea4ed86d2a3505c4d0ffcbd1af67aa4003e5e4d",
+    "exe": "DB Browser for SQLite.exe",
+    "license": "LICENSE"
+  },
+  {
+    "id": "hayabusa",
+    "repo": "Yamato-Security/hayabusa",
+    "version": "v4.5.2",
+    "release": 473659424,
+    "url": "https://github.com/Yamato-Security/hayabusa/releases/download/v4.5.2/hayabusa-4.5.2-win-x64.zip",
+    "sha256": "eeac5b15f40647ad478f1c2d33d41cc671eff61c718cefef1583b872fbdc4c0c",
+    "exe": "hayabusa-*-win-x64.exe",
+    "license": "LICENSE.txt"
+  },
+  {
+    "id": "chainsaw",
+    "repo": "WithSecureOpenSource/chainsaw",
+    "version": "v2.18.1",
+    "release": 462362131,
+    "url": "https://github.com/WithSecureOpenSource/chainsaw/releases/download/v2.18.1/chainsaw_x86_64-pc-windows-msvc.zip",
+    "sha256": "edc23cd06374f3fde5d85e7ac19de7db6514f83a8c2cce2d302e7ae17763853c",
+    "exe": "chainsaw.exe",
+    "license": "LICENCE"
+  },
+  {
+    "id": "floss",
+    "repo": "mandiant/flare-floss",
+    "version": "v3.2.0",
+    "release": 414836871,
+    "url": "https://github.com/mandiant/flare-floss/releases/download/v3.2.0/floss-v3.2.0-windows.zip",
+    "sha256": "c0c73bb99d043fedd8e913038b65d1591fd6308cd938d8a91df87b733b369af5",
+    "exe": "floss.exe",
+    "license": "LICENSE.txt"
+  },
+  {
+    "id": "yara",
+    "repo": "VirusTotal/yara",
+    "version": "v4.6.0",
+    "release": 425388773,
+    "url": "https://github.com/VirusTotal/yara/releases/download/v4.6.0/yara-4.6.0-2443-win64.zip",
+    "sha256": "5e7124f173ed442458429ac0f79a4db2c024cc183c595737d477a7575d81e6dc",
+    "exe": "yara64.exe",
+    "license": "COPYING"
+  },
+  {
+    "id": "c2pa",
+    "repo": "contentauth/c2patool",
+    "version": "v0.29.1",
+    "release": 478875759,
+    "url": "https://github.com/contentauth/c2patool/releases/download/v0.29.1/v0.29.1-x86_64-pc-windows-msvc.zip",
+    "sha256": "3cbcdd94b351df5024b6a36c9569624ce7d45ea730f7fbb024f4ea0f7ff1d93e",
+    "exe": "c2patool.exe",
+    "license": "LICENSE-MIT"
+  },
+  {
+    "id": "autopsy",
+    "repo": "sleuthkit/autopsy",
+    "version": "autopsy-4.23.1",
+    "release": 319013866,
+    "url": "https://github.com/sleuthkit/autopsy/releases/download/autopsy-4.23.1/autopsy-4.23.1-64bit.msi",
+    "sha256": "f0f368e10cf615a805c85248356673a00c88a5e19c3b632859a1c98569ae03b6",
+    "exe": "autopsy64.exe",
+    "license": "LICENSE"
+  }
+]
