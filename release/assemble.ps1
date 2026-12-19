@@ -5,6 +5,22 @@ foreach($name in 'agents','native','extras','python'){
     7z x "components/$name.zip" "-o$kit" -y -bso0
     if($LASTEXITCODE){throw "Could not expand $name"}
 }
+# Timeline Explorer targets .NET 10 Desktop. Use the private runtime even on
+# clean hosts that have no SDK or runtime installed. Hashes from Microsoft
+# https://builds.dotnet.microsoft.com/dotnet/release-metadata/10.0/releases.json
+$runtime="$kit/Tools/dotnet"
+function Add-Runtime($rel,$sha512){
+    $archive=Join-Path $env:RUNNER_TEMP (Split-Path $rel -Leaf)
+    curl.exe -fsSL --proto '=https' --proto-redir '=https' --retry 3 --max-time 240 "https://builds.dotnet.microsoft.com/dotnet/$rel" -o $archive
+    if($LASTEXITCODE -or (Get-FileHash $archive -Algorithm SHA512).Hash -ne $sha512){throw "Runtime validation failed for $rel"}
+    7z x "$archive" "-o$runtime" -y -bso0
+    if($LASTEXITCODE){throw "Runtime extraction failed for $rel"}
+}
+Add-Runtime 'WindowsDesktop/10.0.16/windowsdesktop-runtime-10.0.16-win-x64.zip' '081637c3a6da892d79d44b7590bbfb5d773788999b91b56dc3a944bc292f5c52a158861b3d71f685037702604aec89e48b2d938407d44b582eb80513de361a76'
+if(!(Test-Path "$runtime/shared/Microsoft.NETCore.App/10.0.16/coreclr.dll")){
+    Add-Runtime 'Runtime/10.0.16/dotnet-runtime-10.0.16-win-x64.zip' '49d59abed15d08c1369a9b8b4441dc472ef95a915d38c0c1090d0b2d6b5fa9e430cf4e6a410629afeab54dac4b3b0d102ebcdc07ae3930f5954dcf8fe0c30858'
+}
+if(!(Test-Path "$runtime/shared/Microsoft.WindowsDesktop.App/10.0.16/PresentationFramework.dll") -or !(Test-Path "$runtime/host/fxr/10.0.16/hostfxr.dll")){throw 'Incomplete .NET runtime'}
 Copy-Item -LiteralPath 'README.md','bin/AllAITools.exe','release/README.txt','release/windows.json','release/python.txt' -Destination $kit
 $index=Get-ChildItem "$kit/Tools" -Directory | ForEach-Object {
     $f=Join-Path $_.FullName active.json

@@ -275,9 +275,17 @@ pub static TOOLS: &[Tool] = &[
             &["chromium", "-p", "{in}", "-o", "{out}/reports"]
         ),
         (
-            "Firefox profile",
+            "Firefox profile with cache2 subfolder",
             Folder,
-            &["firefox", "-p", "{in}", "-o", "{out}/reports"]
+            &[
+                "mozilla",
+                "-p",
+                "{in}",
+                "-c",
+                "{in}/cache2",
+                "-o",
+                "{out}/reports"
+            ]
         )
     ),
     tool!(
@@ -485,7 +493,7 @@ pub static TOOLS: &[Tool] = &[
         (
             "Extract static strings",
             File,
-            &["--only", "static", "--", "{in}"]
+            &["--language", "none", "--only", "static", "--", "{in}"]
         )
     ),
     tool!(

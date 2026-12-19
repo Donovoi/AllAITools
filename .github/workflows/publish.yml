@@ -1,0 +1,66 @@
+name: Publish tested portable ZIP
+on:
+  push:
+    tags: ['v*']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.check.outputs.run }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - id: check
+        name: Find the successful ZIP test for the exact tagged commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          version=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["package"]["version"])')
+          test "v$version" = "$GITHUB_REF_NAME"
+          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/candidate.yml/runs?head_sha=$GITHUB_SHA&status=success&event=push" --jq '.workflow_runs | map(select(.head_branch == "portable-vm")) | first | .id // empty')
+          test -n "$run"
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+  publish:
+    needs: gate
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: verified-portable
+          path: dist
+          run-id: ${{ needs.gate.outputs.run }}
+          github-token: ${{ github.token }}
+      - name: Verify every asset, then publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERIFIED_RUN: ${{ needs.gate.outputs.run }}
+        run: |
+          set -eu
+          cd dist
+          sed -i 's/\r$//' SHA256SUMS
+          sha256sum -c SHA256SUMS
+          python3 - <<'PY'
+          import json, hashlib, zipfile
+          data=json.load(open('VM-TESTS.json'))
+          assert len({r['id'] for r in data})==34 and all(r['check']!='FAILED' for r in data)
+          with zipfile.ZipFile('AllAITools-Windows-x64.zip') as f:
+              assert f.read('AllAITools.exe') == open('AllAITools.exe','rb').read()
+              assert len(json.loads(f.read('TOOLS.json')))==27
+              assert not any(s.lower().startswith(('cases/','synthetic input/','settings.json')) for s in f.namelist())
+          PY
+          cp ../release/notes.md ./notes.md
+          echo >> notes.md
+          echo "[Windows ZIP validation](https://github.com/$GITHUB_REPOSITORY/actions/runs/$VERIFIED_RUN)" >> notes.md
+          gh release create "$GITHUB_REF_NAME" --verify-tag --draft --title "AllAITools $GITHUB_REF_NAME · Windows x64" --notes-file notes.md AllAITools-Windows-x64.zip AllAITools.exe VM-TESTS.json SHA256SUMS
+          gh release edit "$GITHUB_REF_NAME" --draft=false --latest

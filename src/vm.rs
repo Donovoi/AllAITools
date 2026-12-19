@@ -35,7 +35,7 @@ fn matrix() -> R<()> {
             if matches!(id, "xways" | "kape" | "ftk" | "autopsy" | "wireshark") {
                 // These applications never enter the published ZIP.
                 assert!(inst.is_none());
-                let j = Job {
+                let mut j = Job {
                     tool: t,
                     root: root.clone(),
                     case: "Missing".into(),
@@ -48,7 +48,22 @@ fn matrix() -> R<()> {
                 if value.ok || !value.text.contains("Install or link") {
                     return Err("Unlinked program did not fail closed".into());
                 }
-                return Ok("link guard only");
+                // A separate helper confirms only the link and launch contract.
+                // It never substitutes for an actual vendor program test.
+                Install::linked(&root, t, root.join("link-probe.exe"))?;
+                j.install = Install::get(&root, t);
+                let launched = j.run(Stop::default())?;
+                let expected = if id == "wireshark" {
+                    format!("-n\n-r\n{}", j.input)
+                } else {
+                    String::new()
+                };
+                if !launched.ok
+                    || fs::read_to_string(launched.dir.join("received.txt"))? != expected
+                {
+                    return Err("Local executable link or launch arguments failed".into());
+                }
+                return Ok("missing-tool guard and local launch via test double");
             }
             if t.source != Source::Builtin {
                 let i = inst.as_ref().ok_or("Missing portable tool")?;
@@ -87,7 +102,36 @@ fn matrix() -> R<()> {
                     )
                     .into());
                 }
-                return Ok("CLI argument check");
+                let mut probe = crate::hidden(inst.as_ref().unwrap().path(&root));
+                probe.current_dir(&samples);
+                if id == "rclone" {
+                    let out = samples.join("diagnostics");
+                    let run = probe
+                        .args(["--name", "Synthetic", "--collect-logs", "--output-dir"])
+                        .arg(&out)
+                        .output()?;
+                    if !run.status.success() || !contains_file(&out, "gz") {
+                        return Err("Local diagnostics did not produce an archive".into());
+                    }
+                    return Ok("TUI options and local diagnostic archive");
+                }
+                let run = probe
+                    .args(["--offline", "-f", "table.img", "windows.info"])
+                    .output()?;
+                let report = format!(
+                    "{}{}",
+                    String::from_utf8_lossy(&run.stdout),
+                    String::from_utf8_lossy(&run.stderr)
+                )
+                .to_lowercase();
+                if run.status.success() || !report.contains("unsatisfied") {
+                    return Err(format!(
+                        "Unexpected response to non-memory image: {}",
+                        report.chars().take(300).collect::<String>()
+                    )
+                    .into());
+                }
+                return Ok("offline plugin options and rejection of non-memory image");
             }
             if id == "sqlite" || id == "timeline" {
                 // Program windows are checked independently by the VM driver.
@@ -159,7 +203,7 @@ fn matrix() -> R<()> {
                 "velo" => text.contains("windows."),
                 "modelaudit" => text.contains("bytes_scanned"),
                 "hindsight" => contains_file(d, "sqlite"),
-                "mister" => d.join("reports").is_dir(),
+                "mister" => contains_file(&d.join("reports"), "json"),
                 "aleapp" | "ileapp" => contains_file(d, "html"),
                 "tsk" => text.contains("partition table"),
                 "chainsaw" => {
@@ -194,6 +238,7 @@ fn matrix() -> R<()> {
             }
         };
         println!("CHECK {id}: {status} {note}");
+        println!("::notice::Checked {id} - {status}");
         checks.push(serde_json::json!({"id":id,"tool":t.name,"version":inst.as_ref().map(|v|&v.version),"check":status}));
     }
     assert_eq!(checks.len(), 34);

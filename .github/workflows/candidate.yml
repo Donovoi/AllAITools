@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [portable-vm]
-    paths: ['src/**','release/packs.json','release/fixtures.ps1','release/validate.ps1','.github/workflows/candidate.yml','README.md','release/README.txt','release/assemble.ps1']
+    paths: ['src/**','Cargo.*','release/packs.json','release/fixtures.ps1','release/validate.ps1','release/link_probe.rs','.github/workflows/candidate.yml','README.md','release/README.txt','release/assemble.ps1']
 permissions:
   contents: read
   actions: read
@@ -32,6 +32,8 @@ jobs:
           if ($LASTEXITCODE) {throw 'Build'}
           $binary = cargo test --release --locked --no-run --message-format=json | ForEach-Object {$_|ConvertFrom-Json} | Where-Object { $_.executable -and $_.profile.test -and $_.target.name -eq 'allaitools' }| Select-Object -First 1
           New-Item -ItemType Directory -Path dist
+          rustc --edition=2024 release/link_probe.rs -o dist/link-probe.exe
+          if ($LASTEXITCODE) {throw 'Local link test helper'}
           Copy-Item -LiteralPath $binary.executable -Destination dist/validate.exe
           Copy-Item target/release/allaitools.exe dist/AllAITools.exe
       - uses: actions/upload-artifact@v7
@@ -39,13 +41,18 @@ jobs:
           name: binaries
           path: dist/
           retention-days: 5
-  packs:
+  validate:
     runs-on: windows-2025
-    timeout-minutes: 20
+    needs: build
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: binaries
+          path: bin
       - name: Resolve pinned run IDs
         id: pins
         run: |
@@ -74,28 +81,6 @@ jobs:
           path: components
           run-id: ${{ steps.pins.outputs.extras }}
           github-token: ${{ github.token }}
-      - uses: actions/upload-artifact@v7
-        with:
-          name: packs
-          path: components/
-          compression-level: 0
-          retention-days: 2
-  validate:
-    runs-on: windows-2025
-    needs: [build, packs]
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-      - uses: actions/download-artifact@v8
-        with:
-          name: binaries
-          path: bin
-      - uses: actions/download-artifact@v8
-        with:
-          name: packs
-          path: components
       - name: Assemble the portable ZIP
         run: ./release/assemble.ps1
       - name: Test the relocated archive in a fresh VM
@@ -104,6 +89,7 @@ jobs:
           $dir='D:\VM Case'
           7z x dist/AllAITools-Windows-x64.zip "-o$dir" -y -bso0
           if ($LASTEXITCODE) { throw 'Extraction failed' }
+          Copy-Item bin/link-probe.exe $dir
           ./release/validate.ps1 -Root $dir -Harness "$PWD\bin\validate.exe"
           Copy-Item "$dir\vm.json" dist/VM-TESTS.json
       - name: Seal verified downloads

@@ -5,13 +5,17 @@ $env:AAT_TEST_ROOT=$Root
 $env:PYTHONUTF8='1'
 $sample="$Root\Synthetic input"
 & "$PSScriptRoot/fixtures.ps1" -Root $Root
-Copy-Item -LiteralPath "$Root\AllAITools.exe" -Destination "$sample\sample.exe"
+Copy-Item -LiteralPath "$Root\link-probe.exe" -Destination "$sample\sample.exe"
 # Keep the live-collection smoke test in a synthetic user home.
 $fake="$sample\profile\Users\Test"
 function Test-Window([string]$Name,[string]$Program,[string[]]$Params=@()){
     $start=[Diagnostics.ProcessStartInfo]::new($Program)
     $start.UseShellExecute=$false
     $start.WorkingDirectory=$sample
+    if($Name -eq 'timeline'){
+        $start.Environment['DOTNET_ROOT_X64']="$Root\Tools\dotnet"
+        $start.Environment['DOTNET_ROOT']="$Root\Tools\dotnet"
+    }
     foreach($param in $Params){$start.ArgumentList.Add($param)}
     $app=[Diagnostics.Process]::Start($start)
     $end=(Get-Date).AddSeconds(46)
@@ -23,7 +27,15 @@ function Test-Window([string]$Name,[string]$Program,[string[]]$Params=@()){
             Start-Sleep 3
             $app.Refresh()
             $title=$app.MainWindowTitle
-            if ($title -and $title -notmatch 'failed|error|fatal|unhandled|cannot' -and !$app.HasExited){
+            if ($title -and $title -notmatch 'failed|error|fatal|unhandled|cannot|install .net' -and !$app.HasExited){
+                if($Name -eq 'timeline'){
+                    $clr=$app.Modules | Where-Object ModuleName -eq 'coreclr.dll' | Select-Object -First 1
+                    if(!$clr -or !$clr.FileName.StartsWith("$Root\Tools\dotnet\",[StringComparison]::OrdinalIgnoreCase)){
+                        $app.Kill($true)
+                        return 'private .NET runtime missing'
+                    }
+                    Write-Host "Desktop runtime $($clr.FileName)"
+                }
                 $null=$app.CloseMainWindow()
                 if(!$app.WaitForExit(2500)){$app.Kill($true)}
                 return "open $title"
@@ -34,13 +46,14 @@ function Test-Window([string]$Name,[string]$Program,[string[]]$Params=@()){
     return 'no usable window'
 }
 $gui=Test-Window 'AllAITools' "$Root\AllAITools.exe"
-Write-Host "WINDOW launcher $gui"
+Write-Host "::notice::WINDOW launcher $gui"
+if(Test-Path "$Root\AllAITools.startup.log"){Get-Content "$Root\AllAITools.startup.log" | Select-Object -First 6}
 foreach($id in 'sqlite','timeline'){
     $entry=Get-Content "$Root\Tools\$id\active.json" -Raw |ConvertFrom-Json
     $params=@()
     if($id -eq 'sqlite'){$params=@('-R',"$sample\chrome\History")}
     $state=Test-Window $id (Join-Path $Root $entry.exe) $params
-    Write-Host "WINDOW $id $state"
+    Write-Host "::notice::WINDOW $id $state"
     $state |Set-Content "$sample\$id.window"
 }
 $env:HOME=$fake
@@ -50,5 +63,8 @@ $env:LOCALAPPDATA="$fake\AppData\Local"
 $env:TEMP="$fake\tmp"
 $env:TMP=$env:TEMP
 New-Item -ItemType Directory -Path $env:APPDATA,$env:LOCALAPPDATA,$env:TEMP -Force | Out-Null
+# Only Windows system directories. System Python, Node and developer SDKs must
+# not be needed by a portable tool.
+$env:PATH="$env:SystemRoot\System32;$env:SystemRoot;$env:SystemRoot\System32\WindowsPowerShell\v1.0"
 & $Harness vm::matrix --ignored --exact --nocapture
 if($LASTEXITCODE -or !($gui -like 'open AllAITools*') -or !(Test-Path "$Root\vm.json")){throw 'VM checks failed'}

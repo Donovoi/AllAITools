@@ -59,6 +59,14 @@ fn main() -> eframe::Result {
         o,
         Box::new(move |cc| Ok(Box::new(gui::App::new(cc, root)))),
     );
+    if let Err(error) = &result {
+        let _ = std::fs::write(
+            std::env::current_exe()
+                .unwrap()
+                .with_extension("startup.log"),
+            format!("Could not start the Windows graphics interface. {error:?}"),
+        );
+    }
     #[cfg(feature = "preview")]
     let _ = std::fs::write(
         std::env::current_exe().unwrap().with_extension("status"),

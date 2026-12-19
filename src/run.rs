@@ -149,6 +149,7 @@ impl Job {
             .iter()
             .map(|s| match *s {
                 "{in}" => self.input.clone(),
+                "{in}/cache2" => Path::new(&self.input).join("cache2").display().to_string(),
                 "{rule}" => self.rule.clone(),
                 "{case}" => self.case.clone(),
                 s => s.replace("{out}", out).replace('/', "\\"),
@@ -391,6 +392,14 @@ impl Job {
             .env("NO_COLOR", "1");
         if self.tool.id == "hayabusa" {
             cmd.current_dir(exe.parent().unwrap());
+        }
+        if matches!(self.tool.id, "aleapp" | "ileapp") {
+            fs::create_dir(dir.join("reports"))?;
+        }
+        if self.tool.id == "timeline" && inst.exe.is_relative() {
+            let runtime = self.root.join("Tools/dotnet");
+            cmd.env("DOTNET_ROOT_X64", &runtime)
+                .env("DOTNET_ROOT", &runtime);
         }
         if !interactive {
             cmd.stdin(Stdio::null())

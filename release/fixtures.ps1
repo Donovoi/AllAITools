@@ -2,7 +2,7 @@ param([Parameter(Mandatory)][string]$Root)
 $ErrorActionPreference='Stop'
 if($env:RUNNER_ENVIRONMENT -ne 'github-hosted'){throw 'Requires a disposable VM'}
 $work=Join-Path $Root 'Synthetic input'
-New-Item -ItemType Directory -Force -Path $work,"$work\events","$work\trace","$work\profile\Users\Test\.codex\sessions","$work\chrome\Cache\Cache_Data","$work\chrome\Local Storage\leveldb" | Out-Null
+New-Item -ItemType Directory -Force -Path $work,"$work\events","$work\trace","$work\profile\Users\Test\.codex\sessions","$work\chrome" | Out-Null
 Push-Location $work
 try {
     @'
@@ -35,6 +35,8 @@ p('pixel.png').write_bytes(b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBB
 d=sqlite3.connect('chrome/History')
 d.executescript("""CREATE TABLE urls(id INTEGER PRIMARY KEY,url TEXT,title TEXT,visit_count INTEGER,typed_count INTEGER,last_visit_time INTEGER,hidden INTEGER,favicon_id INTEGER);
 CREATE TABLE visits(id INTEGER PRIMARY KEY,url INTEGER,visit_time INTEGER,from_visit INTEGER,transition INTEGER,segment_id INTEGER,visit_duration INTEGER,opener_visit INTEGER);
+CREATE TABLE downloads(id INTEGER PRIMARY KEY,guid,current_path,target_path,start_time,received_bytes,total_bytes,state,danger_type,interrupt_reason,hash,end_time,opened,last_access_time,transient,referrer,site_url,tab_url,tab_referrer_url,http_method,mime_type,original_mime_type);
+CREATE TABLE downloads_url_chains(id,chain_index,url);
 INSERT INTO urls VALUES(1,'https://chatgpt.com/c/77a53196-10c1-4b85-97d8-22cadde681ab','Synthetic',1,1,13300000000000000,0,0);
 INSERT INTO visits VALUES(1,1,13300000000000000,0,0,0,1,0);""")
 d.close()
@@ -55,4 +57,8 @@ d.close()
     if($LASTEXITCODE){throw 'Could not create test event'}
     wevtutil.exe epl Application "$work\events\sample.evtx" "/q:*[System[Provider[@Name='AllAIToolsVM']]]"
     if($LASTEXITCODE){throw 'Could not export test event'}
+    # Hayabusa's built-in DFIR rules match event log service startup. Limit
+    # the VM export to that event, leaving all other System events out.
+    wevtutil.exe epl System "$work\events\startup.evtx" "/q:*[System[EventID=6005]]"
+    if($LASTEXITCODE){throw 'Could not export the VM startup event'}
 } finally { Pop-Location }
