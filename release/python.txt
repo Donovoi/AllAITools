@@ -58,7 +58,7 @@ platformdirs==4.16.0
 posthog==8.19.1
 propcache==0.5.4
 proto-plus==1.29.0
-protobuf==
+protobuf==7.37.1
 py-serializable==2.2.0
 pyasn1_modules==0.4.2
 pyasn1==0.6.5

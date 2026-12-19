@@ -141,3 +141,4 @@ if($Group -eq 'python'){
     & "$py/python.exe" -I -B -X utf8 -c "import agenttrace, fickling, picklescan, mister_skinnylegs, modelaudit, ccl_chromium_reader, ccl_mozilla_reader"
     Assert-Exit 'portable Python import'
 }
+if ($Group -eq "extras"){. "$PSScriptRoot/extras.ps1"}

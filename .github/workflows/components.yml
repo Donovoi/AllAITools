@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [portable-vm]
-    paths: ['release/prepare.ps1','release/python.txt','release/windows.json','release/rea/**','.github/workflows/components.yml']
+    paths: ['release/prepare.ps1','release/extras.ps1','release/python.txt','release/windows.json','release/rea/**','.github/workflows/components.yml']
 permissions:
   contents: read
 jobs:
@@ -14,9 +14,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [agents, native, python]
+        part: [agents, native, python, extras]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
       - if: matrix.part == 'agents'
@@ -34,10 +34,10 @@ jobs:
           $dest = 'D:\kit'
           ./release/prepare.ps1 -Group ${{ matrix.part }} -Root $dest
           Push-Location $dest
-          7z a -tzip -mx=1 "$env:GITHUB_WORKSPACE\${{ matrix.part }}.zip" Tools
+          7z a -tzip -mx=1 "$env:GITHUB_WORKSPACE\${{ matrix.part }}.zip" .\*
           if ($LASTEXITCODE) {throw 'Could not create component archive'}
           Pop-Location
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.part }}
           path: ${{ matrix.part }}.zip
