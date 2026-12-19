@@ -1,42 +1,20 @@
 $ErrorActionPreference='Stop'
-$kit='D:\kit'
-New-Item -ItemType Directory -Path $kit,'dist' -Force | Out-Null
-foreach($name in 'agents','native','extras','python'){
-    7z x "components/$name.zip" "-o$kit" -y -bso0
-    if($LASTEXITCODE){throw "Could not expand $name"}
+$kit='D:\launcher'
+New-Item -ItemType Directory -Path $kit,dist -Force|Out-Null
+Copy-Item 'README.md','bin/AllAITools.exe','release/README.txt','release/windows.json','release/python.txt' -Destination $kit
+if(Test-Path components/portable.7z){
+    $archive="$PWD\dist\AllAITools-Windows-x64.7z"
+    Move-Item -LiteralPath components/portable.7z -Destination $archive
+}else{
+    $archive="$PWD\dist\AllAITools-Windows-x64.zip"
+    Move-Item -LiteralPath components/core.zip -Destination $archive
+    Move-Item -LiteralPath components/autopsy.zip -Destination dist/AllAITools-Autopsy-x64.zip
 }
-# Timeline Explorer targets .NET 10 Desktop. Use the private runtime even on
-# clean hosts that have no SDK or runtime installed. Hashes from Microsoft
-# https://builds.dotnet.microsoft.com/dotnet/release-metadata/10.0/releases.json
-$runtime="$kit/Tools/dotnet"
-function Add-Runtime($rel,$sha512){
-    $archive=Join-Path $env:RUNNER_TEMP (Split-Path $rel -Leaf)
-    curl.exe -fsSL --proto '=https' --proto-redir '=https' --retry 3 --max-time 240 "https://builds.dotnet.microsoft.com/dotnet/$rel" -o $archive
-    if($LASTEXITCODE -or (Get-FileHash $archive -Algorithm SHA512).Hash -ne $sha512){throw "Runtime validation failed for $rel"}
-    7z x "$archive" "-o$runtime" -y -bso0
-    if($LASTEXITCODE){throw "Runtime extraction failed for $rel"}
-}
-Add-Runtime 'WindowsDesktop/10.0.16/windowsdesktop-runtime-10.0.16-win-x64.zip' '081637c3a6da892d79d44b7590bbfb5d773788999b91b56dc3a944bc292f5c52a158861b3d71f685037702604aec89e48b2d938407d44b582eb80513de361a76'
-if(!(Test-Path "$runtime/shared/Microsoft.NETCore.App/10.0.16/coreclr.dll")){
-    Add-Runtime 'Runtime/10.0.16/dotnet-runtime-10.0.16-win-x64.zip' '49d59abed15d08c1369a9b8b4441dc472ef95a915d38c0c1090d0b2d6b5fa9e430cf4e6a410629afeab54dac4b3b0d102ebcdc07ae3930f5954dcf8fe0c30858'
-}
-if(!(Test-Path "$runtime/shared/Microsoft.WindowsDesktop.App/10.0.16/PresentationFramework.dll") -or !(Test-Path "$runtime/host/fxr/10.0.16/hostfxr.dll")){throw 'Incomplete .NET runtime'}
-Copy-Item -LiteralPath 'README.md','bin/AllAITools.exe','release/README.txt','release/windows.json','release/python.txt' -Destination $kit
-$index=Get-ChildItem "$kit/Tools" -Directory | ForEach-Object {
-    $f=Join-Path $_.FullName active.json
-    if(Test-Path $f){
-        $item=Get-Content $f -Raw|ConvertFrom-Json
-        $program=Join-Path $kit $item.exe
-        if([IO.Path]::IsPathRooted($item.exe) -or (Get-FileHash -LiteralPath $program).Hash -ne $item.hash){throw "Bad entry $f"}
-        [PSCustomObject]@{tool=$_.Name;version=$item.version;path=$item.exe;sha256=$item.hash}
-    }
-}
-if($index.Count -ne 27){throw "Expected 27 tool programs, found $($index.Count)"}
-$index|ConvertTo-Json | Set-Content "$kit/TOOLS.json"
-$index|Format-Table tool,version
-$zip="$PWD\dist\AllAITools-Windows-x64.zip"
 Push-Location $kit
-7z a -tzip -mx=1 -mmt=4 $zip .\*
-if($LASTEXITCODE){throw 'Could not archive kit'}
-Pop-Location
-if((Get-Item $zip).Length -ge 2GB){throw 'ZIP over release size limit'}
+try{
+    7z a -mx=3 -mmt=4 $archive .\*
+    if($LASTEXITCODE){throw 'Cannot add launcher to kit'}
+}finally{Pop-Location}
+foreach($f in Get-ChildItem dist -File){
+    if($f.Length -ge 2GB){throw 'Release file exceeds GitHub limit'}
+}

@@ -1,9 +1,9 @@
-name: Validate portable Windows ZIP
+name: Validate portable Windows kit
 on:
   workflow_dispatch:
   push:
     branches: [portable-vm]
-    paths: ['src/**','Cargo.*','release/packs.json','release/fixtures.ps1','release/validate.ps1','release/link_probe.rs','.github/workflows/candidate.yml','README.md','release/README.txt','release/assemble.ps1']
+    paths: ['src/**','Cargo.*','release/data-run.txt','release/check-mcp.mjs','release/fixtures.ps1','release/validate.ps1','release/link_probe.rs','.github/workflows/candidate.yml','README.md','release/README.txt','release/assemble.ps1']
 permissions:
   contents: read
   actions: read
@@ -21,6 +21,7 @@ jobs:
             ~/.cargo/registry
             target/release
           key: windows-msvc-portable-v2-${{ hashFiles('Cargo.lock') }}
+          restore-keys: windows-msvc-portable-v2-
       - name: Compile and test Rust binaries
         shell: pwsh
         run: |
@@ -41,6 +42,23 @@ jobs:
           name: binaries
           path: dist/
           retention-days: 5
+  ftk:
+    needs: build
+    runs-on: windows-2025
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: binaries
+          path: bin
+      - name: Verify the GUI downloader, signature and real FTK window on a separate VM
+        run: |
+          ./bin/validate.exe vm::vendor_download --ignored --exact --nocapture
+          if ($LASTEXITCODE) { throw 'FTK download verification failed' }
+          ./release/partner.ps1 -Tool ftk -VerifiedSetup (Get-Content ftk-location.txt -Raw)
   validate:
     runs-on: windows-2025
     needs: build
@@ -53,42 +71,30 @@ jobs:
         with:
           name: binaries
           path: bin
-      - name: Resolve pinned run IDs
-        id: pins
+      - name: Resolve portable runtime build
+        id: data
         run: |
-          (Get-Content release/packs.json -Raw | ConvertFrom-Json -AsHashtable).GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" >> $env:GITHUB_OUTPUT }
+          $run=(Get-Content release/data-run.txt -Raw).Trim()
+          if($run -notmatch '^[0-9]+$'){throw 'Bad build number'}
+          "run=$run" >> $env:GITHUB_OUTPUT
       - uses: actions/download-artifact@v8
         with:
-          name: native
+          name: portable-data
           path: components
-          run-id: ${{ steps.pins.outputs.native }}
+          run-id: ${{ steps.data.outputs.run }}
           github-token: ${{ github.token }}
-      - uses: actions/download-artifact@v8
-        with:
-          name: python
-          path: components
-          run-id: ${{ steps.pins.outputs.python }}
-          github-token: ${{ github.token }}
-      - uses: actions/download-artifact@v8
-        with:
-          name: agents
-          path: components
-          run-id: ${{ steps.pins.outputs.agents }}
-          github-token: ${{ github.token }}
-      - uses: actions/download-artifact@v8
-        with:
-          name: extras
-          path: components
-          run-id: ${{ steps.pins.outputs.extras }}
-          github-token: ${{ github.token }}
-      - name: Assemble the portable ZIP
+      - name: Assemble the portable release
         run: ./release/assemble.ps1
       - name: Test the relocated archive in a fresh VM
         shell: pwsh
         run: |
           $dir='D:\VM Case'
-          7z x dist/AllAITools-Windows-x64.zip "-o$dir" -y -bso0
-          if ($LASTEXITCODE) { throw 'Extraction failed' }
+          foreach($archive in Get-ChildItem dist -File){
+              7z x $archive.FullName "-o$dir" -y -bso0
+              if ($LASTEXITCODE) { throw 'Extraction failed' }
+          }
+          if((Get-FileHash "$dir\AllAITools.exe").Hash -ne (Get-FileHash bin/AllAITools.exe).Hash){throw 'Launcher mismatch'}
+          if((Get-Content "$dir\TOOLS.json" -Raw|ConvertFrom-Json).Count -ne 29){throw 'Catalog mismatch'}
           Copy-Item bin/link-probe.exe $dir
           ./release/validate.ps1 -Root $dir -Harness "$PWD\bin\validate.exe"
           Copy-Item "$dir\vm.json" dist/VM-TESTS.json

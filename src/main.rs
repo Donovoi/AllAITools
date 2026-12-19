@@ -1,8 +1,10 @@
 #![cfg_attr(not(test), windows_subsystem = "windows")]
 mod catalog;
 mod common;
+mod rea;
 mod run;
 mod update;
+mod vendor;
 use common::*;
 mod gui;
 fn main() -> eframe::Result {

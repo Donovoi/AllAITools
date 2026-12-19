@@ -1,5 +1,5 @@
 # Runs on an ephemeral Windows VM only. No partner installer enters an artifact.
-param([Parameter(Mandatory)][ValidateSet('wireshark','ftk','autopsy')]$Tool)
+param([Parameter(Mandatory)][ValidateSet('wireshark','ftk','autopsy')]$Tool,[string]$VerifiedSetup)
 $ErrorActionPreference='Stop'
 if($env:RUNNER_ENVIRONMENT -ne 'github-hosted'){ throw 'Use a GitHub-hosted test VM.' }
 $base='D:\vendor'
@@ -25,13 +25,17 @@ switch($Tool){
         $arguments=@('-n','-r',$cap)
     }
     'ftk' {
-        $zip=Get-Verified 'https://d1kpmuwb7gvu1i.cloudfront.net/8.3/Imager/Exterro_FTK_Imager_8.3.1.6.zip' 'ftk.zip' '32A465DF6CDA35D4D44E1985ED6B9BBD2F956116B3F365909D1A86931B3AA729'
-        Expand-Vendor $zip
-        $setup="$base\files\Exterro_FTK_Imager_(x64).exe"
+        if($VerifiedSetup){
+            $setup=$VerifiedSetup
+        }else{
+            $zip=Get-Verified 'https://d1kpmuwb7gvu1i.cloudfront.net/8.3/Imager/Exterro_FTK_Imager_8.3.1.6.zip' 'ftk.zip' '32A465DF6CDA35D4D44E1985ED6B9BBD2F956116B3F365909D1A86931B3AA729'
+            Expand-Vendor $zip
+            $setup="$base\files\Exterro_FTK_Imager_(x64).exe"
+        }
         $sig=Get-AuthenticodeSignature -LiteralPath $setup
         if($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'ACCESSDATA|Exterro'){throw "FTK publisher validation failed $($sig.Status)"}
         $line='/s /a /v"/qn TARGETDIR=\"D:\vendor\ftk\" /l*v \"D:\vendor\ftk-msi.log\""'
-        $setupRun=Start-Process -WindowStyle Hidden -FilePath $setup -WorkingDirectory "$base\files" -ArgumentList $line -Wait -PassThru
+        $setupRun=Start-Process -WindowStyle Hidden -FilePath $setup -WorkingDirectory (Split-Path -LiteralPath $setup) -ArgumentList $line -Wait -PassThru
         if($setupRun.ExitCode){throw "FTK extraction code $($setupRun.ExitCode)"}
         $name='FTK Imager.exe'
     }

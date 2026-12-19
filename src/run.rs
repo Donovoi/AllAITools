@@ -359,15 +359,15 @@ impl Job {
             c
         } else if self.tool.id == "rea" {
             let mut c = if inst.managed {
-                let runtime = self.root.join("Tools/rea/runtime");
-                let node = runtime.join("node-v24.24.0-win-x64/node.exe");
-                if hash(&node)? != fs::read_to_string(runtime.join("verified.sha256"))?.trim() {
-                    return Err("Node verification failed".into());
-                }
-                hidden(node)
+                hidden(crate::rea::node(&self.root)?)
             } else {
                 hidden("node.exe")
             };
+            if self.mode == 3 {
+                c.envs(crate::rea::capture_tools(&self.root)?);
+            } else if let Ok(tools) = crate::rea::capture_tools(&self.root) {
+                c.envs(tools);
+            }
             c.arg(&exe);
             c
         } else if matches!(

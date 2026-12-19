@@ -20,6 +20,15 @@ fn contains_file(folder: &Path, ext: &str) -> bool {
 }
 
 #[test]
+#[ignore = "disposable Windows VM only, contacts the FTK vendor"]
+fn vendor_download() -> R<()> {
+    assert_eq!(std::env::var("RUNNER_ENVIRONMENT")?, "github-hosted");
+    let setup = crate::vendor::get_ftk(&std::env::temp_dir().join("Exterro VM test"))?;
+    fs::write("ftk-location.txt", setup.to_str().unwrap())?;
+    Ok(())
+}
+
+#[test]
 #[ignore = "disposable Windows VM and release package required"]
 fn matrix() -> R<()> {
     assert_eq!(std::env::var("RUNNER_ENVIRONMENT")?, "github-hosted");
@@ -32,8 +41,8 @@ fn matrix() -> R<()> {
         let inst = Install::get(&root, t);
         let mut note = String::new();
         let check = (|| -> R<&'static str> {
-            if matches!(id, "xways" | "kape" | "ftk" | "autopsy" | "wireshark") {
-                // These applications never enter the published ZIP.
+            if matches!(id, "xways" | "kape" | "ftk") {
+                // These applications never enter the public archive.
                 assert!(inst.is_none());
                 let mut j = Job {
                     tool: t,
@@ -53,15 +62,15 @@ fn matrix() -> R<()> {
                 Install::linked(&root, t, root.join("link-probe.exe"))?;
                 j.install = Install::get(&root, t);
                 let launched = j.run(Stop::default())?;
-                let expected = if id == "wireshark" {
-                    format!("-n\n-r\n{}", j.input)
-                } else {
-                    String::new()
-                };
                 if !launched.ok
-                    || fs::read_to_string(launched.dir.join("received.txt"))? != expected
+                    || !fs::read_to_string(launched.dir.join("received.txt"))?.is_empty()
                 {
                     return Err("Local executable link or launch arguments failed".into());
+                }
+                if id == "ftk" {
+                    return Ok(
+                        "separate VM verified vendor download, publisher and application window, local link tested separately",
+                    );
                 }
                 return Ok("missing-tool guard and local launch via test double");
             }
@@ -133,11 +142,17 @@ fn matrix() -> R<()> {
                 }
                 return Ok("offline plugin options and rejection of non-memory image");
             }
-            if id == "sqlite" || id == "timeline" {
+            if matches!(id, "sqlite" | "timeline" | "wireshark" | "autopsy") {
                 // Program windows are checked independently by the VM driver.
                 let status = fs::read_to_string(samples.join(format!("{id}.window")))?;
                 if !status.starts_with("open ") {
                     return Err(status.into());
+                }
+                if id == "autopsy" {
+                    return Ok("portable application window with private Java runtime");
+                }
+                if id == "wireshark" {
+                    return Ok("opened test PCAP with name resolution disabled");
                 }
                 return Ok("window opened");
             }
@@ -177,6 +192,9 @@ fn matrix() -> R<()> {
                 timeout.store(true, Ordering::Relaxed)
             });
             let result = job.run(stop)?;
+            if id == "rea" {
+                crate::rea::export(&root, inst.as_ref().unwrap())?;
+            }
             let d = &result.dir;
             let text = result.text.to_lowercase();
             if id == "c2pa"

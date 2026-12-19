@@ -91,6 +91,10 @@ enum Event {
 enum Prompt {
     Run(Box<Job>),
     Install(usize),
+    Site(usize),
+    Ftk(usize),
+    Archive(usize, PathBuf),
+    Mcp(Install),
     UpdateAll,
     Automatic,
     Link(usize),
@@ -267,6 +271,32 @@ impl App {
                 }
             }
             let _ = tx.send(Event::Finished(summary, failed));
+        });
+    }
+    fn install_vendor(&mut self, i: usize, archive: Option<PathBuf>) {
+        let t = &TOOLS[i];
+        self.busy = true;
+        self.folder = None;
+        self.failed = false;
+        self.log.clear();
+        self.doing = if archive.is_some() {
+            format!("Installing {} from the selected ZIP", t.name)
+        } else {
+            "Downloading and verifying FTK Imager. Complete the Exterro wizard when it opens."
+                .into()
+        };
+        let root = self.root.clone();
+        let tx = self.tx.clone();
+        std::thread::spawn(move || {
+            let installed = if let Some(file) = archive {
+                crate::vendor::install_archive(&root, t, &file)
+            } else {
+                crate::vendor::install_ftk(&root, t)
+            };
+            let _ = tx.send(match installed {
+                Ok(msg) => Event::Finished(msg, false),
+                Err(e) => Event::Finished(e.to_string(), true),
+            });
         });
     }
     fn start_job(&mut self, j: Job) {
@@ -590,6 +620,9 @@ impl App {
                 } else {
                     match t.source {
                         Source::Builtin => "Built in".into(),
+                        Source::Local if crate::vendor::site(t.id).is_some() => {
+                            "Not installed".into()
+                        }
                         Source::Local => "Link required".into(),
                         _ => "Not installed".into(),
                     }
@@ -707,8 +740,23 @@ impl App {
                     {
                         self.confirm = Some(Prompt::Install(self.selected))
                     }
+                    if t.id=="ftk" && button(ui,"Download & install",!ready){
+                        self.confirm=Some(Prompt::Ftk(self.selected))
+                    }
+                    if crate::vendor::site(t.id).is_some() && (!ready || t.id=="ftk")
+                        && button(ui,if matches!(t.id,"kape"|"xways"){"Official download"}else{"Official site"},!ready && t.id!="ftk"){
+                        self.confirm=Some(Prompt::Site(self.selected))
+                    }
+                    if matches!(t.id,"kape"|"xways") && button(ui,"Install ZIP…",false)
+                        && let Some(file)=rfd::FileDialog::new().add_filter("Vendor archive",&["zip"]).pick_file(){
+                        self.confirm=Some(Prompt::Archive(self.selected,file))
+                    }
+                    if t.id=="rea" && let Some(install)=installed.as_ref().filter(|i|i.managed)
+                        && button(ui,"Export MCP config",false){
+                        self.confirm=Some(Prompt::Mcp(install.clone()))
+                    }
                     if t.source != Source::Builtin
-                        && button(ui, "Link local", !ready && !t.managed())
+                        && button(ui, "Link local", !ready && !t.managed() && crate::vendor::site(t.id).is_none())
                     {
                         self.confirm = Some(Prompt::Link(self.selected))
                     }
@@ -720,6 +768,9 @@ impl App {
                     self.open(p.into())
                 }
             });
+            if matches!(t.id,"kape"|"xways") && !ready {
+                ui.label(txt("Get your authorized copy from the vendor, then install its ZIP or link the extracted executable.",13.,GREY));
+            }
             if t.source != Source::Builtin {
                 ui.label(txt(
                     format!(
@@ -812,6 +863,10 @@ impl App {
             return;
         };
         let (title,msg,go)=match &action{
+    Prompt::Site(i)=>{let t=&TOOLS[*i];("Open the official download page?",format!("Your browser will contact the vendor for {}.\n\n{}\n\nComplete any license or registration steps there. Return here to install the ZIP or link {}. No evidence is sent by AllAITools.",t.name,crate::vendor::site(t.id).unwrap(),t.exe),"Open website")},
+    Prompt::Ftk(_)=>("Download and install FTK Imager?",format!("Contact Exterro’s download service and Windows certificate services to verify version 8.3.1.6?\n\n{}\n\nAllAITools checks the SHA-256 and publisher. The Exterro wizard will open and may ask for administrator access. Review its terms before installing. This is a separate Windows installation.",crate::vendor::FTK_URL),"Download & install"),
+    Prompt::Archive(i,p)=>("Install a local vendor ZIP?",format!("Install {} from this file?\n\n{}\n\nUse a verified vendor archive for which you have a license. AllAITools extracts it into Tools and records the executable hash. This replaces the active link. Nothing is launched.",TOOLS[*i].name,p.display()),"Install ZIP"),
+    Prompt::Mcp(_)=>("Export REA configuration?", "Save or replace MCP\\rea.json with paths to the bundled Node runtime, REA server and Wireshark utilities. The profile enables artifact and saved-capture tools.\n\nThis export is offline. Importing it lets a client start REA and access local files outside the launcher. The client may use the internet and send results to its model. Use only trusted clients and check their permissions.".into(),"Export config"),
     Prompt::Run(j)=>("Before you launch",format!("{} may access the internet.\n\n{}\n\nOnly use trusted programs and working copies. The tool may write to its input location. Use a network-isolated host when complete offline control is required.\n\nRun {} for {}?",j.tool.name,j.tool.net_note(),j.tool.modes[j.mode].0,j.case),"Run once"),
     Prompt::Install(i)=>{
      let t=&TOOLS[*i];
@@ -841,6 +896,27 @@ impl App {
             match action {
                 Prompt::Run(j) => self.start_job(*j),
                 Prompt::Install(i) => self.check(Some(i)),
+                Prompt::Site(i) => match crate::vendor::open_site(TOOLS[i].id) {
+                    Ok(()) => {
+                        self.folder = None;
+                        self.failed = false;
+                        self.log = format!(
+                            "Opened the official {} page. Return here after downloading to install or link {}.",
+                            TOOLS[i].name, TOOLS[i].exe
+                        );
+                    }
+                    Err(e) => self.error(e),
+                },
+                Prompt::Ftk(i) => self.install_vendor(i, None),
+                Prompt::Archive(i, p) => self.install_vendor(i, Some(p)),
+                Prompt::Mcp(inst) => match crate::rea::export(&self.root, &inst) {
+                    Ok((folder, json)) => {
+                        self.failed = false;
+                        self.log = json;
+                        self.folder = Some(folder)
+                    }
+                    Err(e) => self.error(e),
+                },
                 Prompt::Automatic => {
                     self.settings.auto = true;
                     self.check(None)

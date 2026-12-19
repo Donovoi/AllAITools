@@ -111,7 +111,7 @@ impl Client {
         })?;
         Ok(res.into_reader())
     }
-    fn download(&self, url: &str, file: &Path, expected: &str, size: u64) -> R<()> {
+    pub(crate) fn download(&self, url: &str, file: &Path, expected: &str, size: u64) -> R<()> {
         if expected.len() != 64 || !expected.bytes().all(|c| c.is_ascii_hexdigit()) || size > GB {
             return Err("Missing digest or package too large".into());
         }
@@ -372,7 +372,7 @@ fn select<'a>(assets: &'a [Asset], pattern: &str, v: &str) -> R<&'a Asset> {
     }
     Ok(a)
 }
-fn extract(file: &Path, dir: &Path, exe: &str) -> R<PathBuf> {
+pub(crate) fn extract(file: &Path, dir: &Path, exe: &str) -> R<PathBuf> {
     let mut z = zip::ZipArchive::new(File::open(file)?)?;
     if z.len() > 60000 {
         return Err("Too many ZIP entries".into());

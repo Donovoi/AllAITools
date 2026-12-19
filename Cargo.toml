@@ -1,6 +1,6 @@
 [package]
 name = "allaitools"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 publish = false
 description = "AllAITools - portable forensic workbench for Windows"
@@ -17,7 +17,7 @@ native-tls = "0.2"
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 zip = { version = "9.0", default-features = false, features = ["deflate"] }
 flate2 = "1"
-windows-sys = { version = "0.59", features = ["Win32_Foundation","Win32_UI_WindowsAndMessaging","Win32_Graphics_Gdi","Win32_System_Threading","Win32_System_JobObjects","Win32_Security","Win32_Storage_FileSystem"] }
+windows-sys = { version = "0.59", features = ["Win32_Foundation","Win32_UI_WindowsAndMessaging","Win32_UI_Shell","Win32_Graphics_Gdi","Win32_System_Threading","Win32_System_JobObjects","Win32_Security","Win32_Storage_FileSystem"] }
 
 [profile.release]
 opt-level = "s"

@@ -362,7 +362,7 @@ pub static TOOLS: &[Tool] = &[
         "autopsy",
         4,
         "Autopsy",
-        "Open a local Autopsy installation. Use the run folder as the case destination in the new case wizard.",
+        "Open Autopsy with its bundled Java runtime. Use the run folder as the case destination in the new case wizard.",
         "sleuthkit/autopsy",
         Local,
         "autopsy64.exe",
@@ -372,7 +372,7 @@ pub static TOOLS: &[Tool] = &[
         "ftk",
         4,
         "FTK Imager",
-        "Launch an installed copy of FTK Imager for acquisition or image review. Choose the destination in FTK Imager.",
+        "Download the signed Exterro setup or link your existing FTK Imager. Choose the case destination inside FTK Imager.",
         "",
         Local,
         "FTK Imager.exe",
@@ -424,7 +424,7 @@ pub static TOOLS: &[Tool] = &[
         "wireshark",
         5,
         "Wireshark",
-        "Review an acquired network capture in Wireshark. Name resolution and extensions may generate network traffic.",
+        "Review a saved capture with name resolution disabled. Live capture drivers are separate. Extensions may generate network traffic.",
         "",
         Local,
         "Wireshark.exe",
@@ -462,7 +462,7 @@ pub static TOOLS: &[Tool] = &[
         "rea",
         6,
         "REA",
-        "Reverse Engineer Anything by morluto. Review a local file with the REA CLI or check the available analysis engines. Engine setup and licensing are separate.",
+        "Inspect local files and saved captures with Reverse Engineer Anything. Export the MCP configuration for a trusted client. No account setup is required.",
         "morluto/rea",
         Rea,
         "rea.mjs",
@@ -480,6 +480,11 @@ pub static TOOLS: &[Tool] = &[
             "Check available engines",
             Input::None,
             &["doctor", "--json"]
+        ),
+        (
+            "Inspect saved packet capture",
+            File,
+            &["inspect-pcap-capture", "{in}", "--format", "json"]
         )
     ),
     tool!(
